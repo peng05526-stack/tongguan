@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Yushu
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# 彤管：给朙月拼音打开「联想预测」（librime-predict）
+# 打完一个词之后，候选里会给出下一个词的建议。
+patch:
+  'engine/processors/@after 0': predictor
+  'engine/translators/@before 0': predict_translator
+  'switches/+':
+    - name: prediction
+      reset: 1
+  predictor:
+    db: predict.db
+    max_iterations: 3
+    max_candidates: 10

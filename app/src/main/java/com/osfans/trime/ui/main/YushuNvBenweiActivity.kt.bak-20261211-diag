@@ -1,0 +1,173 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Yushu
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package com.osfans.trime.ui.main
+
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.osfans.trime.util.NvBenwei
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * 「女本位词表」—— 看当前词表状态，也能手动拉一次。
+ *
+ * 芃羽 2026-12-11：「没找到词表更新」。
+ *
+ * 背景：App 启动时会后台自动从中央站拉最新的替换规则（用字复议的已定案表），
+ * 拉不到就继续用包里自带的。那个过程完全静默，出了问题也看不见。
+ * 这页给它一个能看见的入口：几条规则、从哪来的、上次什么时候更新、要不要现在再拉一次。
+ */
+class YushuNvBenweiActivity : AppCompatActivity() {
+    private lateinit var statusView: TextView
+    private lateinit var resultView: TextView
+    private lateinit var refreshBtn: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        NvBenwei.init(this)
+        title = "女本位词表"
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(16), dp(20), dp(32))
+        }
+
+        root.addView(
+            card(
+                "这张表是干什么的",
+                "语音转文字和手写是直接上屏的，不经过输入法引擎，所以「嫌」不会被换成「慊」。\n\n" +
+                    "这张表就是补那一道：说话打出来的字，也会按女本位写法替换。键盘打字则走输入法引擎自己的规则。",
+            ),
+        )
+
+        statusView = TextView(this).apply {
+            textSize = 14.5f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, dp(18), 0, dp(8))
+        }
+        root.addView(statusView)
+
+        refreshBtn = Button(this).apply {
+            text = "立即检查更新"
+            setOnClickListener { doRefresh() }
+        }
+        root.addView(
+            refreshBtn,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(14) },
+        )
+
+        resultView = TextView(this).apply {
+            textSize = 13.5f
+            setPadding(0, dp(14), 0, 0)
+        }
+        root.addView(resultView)
+
+        root.addView(
+            card(
+                "拉不到怎么办",
+                "拉不到不影响使用 —— 会继续用包里自带的那份，不会把词表弄空。\n\n" +
+                    "联网更新只在**用字复议定了新案之后**才有变化，平时显示「已是内置版本」是正常的。",
+            ),
+        )
+
+        setContentView(ScrollView(this).apply { addView(root) })
+        paintStatus()
+    }
+
+    private fun paintStatus() {
+        val count = NvBenwei.size()
+        val source = NvBenwei.sourceLabel(this)
+        val last = NvBenwei.lastFetchAt(this)
+        val lastCount = NvBenwei.lastFetchCount(this)
+
+        val whenText =
+            if (last <= 0L) {
+                "从没联网更新过"
+            } else {
+                SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date(last)) +
+                    if (lastCount > 0) "（那次拉到 $lastCount 条）" else ""
+            }
+
+        statusView.text = buildString {
+            append("当前规则：").append(count).append(" 条\n")
+            append("词表来源：").append(source).append('\n')
+            append("上次更新：").append(whenText)
+        }
+    }
+
+    private fun doRefresh() {
+        refreshBtn.isEnabled = false
+        refreshBtn.text = "正在检查…"
+        resultView.text = ""
+        resultView.setTextColor(Color.DKGRAY)
+
+        // 联网必须离开主线程
+        Thread {
+            val changed =
+                runCatching { NvBenwei.refreshFromCentral(applicationContext) }
+                    .getOrDefault(false)
+            runOnUiThread {
+                refreshBtn.isEnabled = true
+                refreshBtn.text = "立即检查更新"
+                if (changed) {
+                    resultView.setTextColor(Color.parseColor("#2E7D32"))
+                    resultView.text = "已更新到最新词表。"
+                } else {
+                    resultView.setTextColor(Color.DKGRAY)
+                    resultView.text = "没有新内容（或网络不通，继续用当前这份）。"
+                }
+                paintStatus()
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    // ---- 小工具 ----
+
+    private fun card(
+        title: String,
+        body: String,
+    ): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setBackgroundColor(Color.parseColor("#F5F5F5"))
+            addView(
+                TextView(context).apply {
+                    text = title
+                    textSize = 15f
+                    setTextColor(Color.BLACK)
+                    setPadding(0, 0, 0, dp(6))
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = body
+                    textSize = 13.5f
+                    setTextColor(Color.parseColor("#555555"))
+                    setLineSpacing(0f, 1.15f)
+                },
+            )
+            layoutParams =
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(16) }
+        }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+}

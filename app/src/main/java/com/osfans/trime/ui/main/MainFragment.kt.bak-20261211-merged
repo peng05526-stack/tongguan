@@ -1,0 +1,208 @@
+/*
+ * SPDX-FileCopyrightText: 2015 - 2025 Rime community
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+package com.osfans.trime.ui.main
+
+import android.os.Bundle
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.fragment.app.activityViewModels
+import androidx.navigation.fragment.findNavController
+import androidx.preference.PreferenceGroup
+import androidx.preference.PreferenceScreen
+import com.osfans.trime.R
+import com.osfans.trime.ui.common.PaddingPreferenceFragment
+import com.osfans.trime.ui.main.YushuModelsActivity
+import com.osfans.trime.util.addCategory
+import com.osfans.trime.util.addPreference
+import com.osfans.trime.util.navigateWithAnim
+
+class MainFragment : PaddingPreferenceFragment() {
+    private val viewModel: MainViewModel by activityViewModels()
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.enableTopOptionsMenu()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        viewModel.disableTopOptionsMenu()
+    }
+
+    /** 无说明文字的跳转项（保留给不想写说明的地方） */
+    private fun PreferenceGroup.addDestinationPreference(
+        @StringRes title: Int,
+        @DrawableRes icon: Int,
+        route: NavigationRoute,
+    ) {
+        addPreference(title, icon = icon) {
+            findNavController().navigateWithAnim(route)
+        }
+    }
+
+    /** 带灰色说明的跳转项 */
+    private fun PreferenceGroup.addDestinationPreference(
+        @StringRes title: Int,
+        @StringRes summary: Int,
+        @DrawableRes icon: Int,
+        route: NavigationRoute,
+    ) {
+        addPreference(title, summary, icon) {
+            findNavController().navigateWithAnim(route)
+        }
+    }
+
+    /** 用内置 WebView 打开一个网址 */
+    private fun PreferenceGroup.addWebPreference(
+        @StringRes title: Int,
+        @StringRes summary: Int,
+        @DrawableRes icon: Int,
+        url: String,
+        pageTitle: String,
+    ) {
+        addPreference(title, summary, icon) {
+            startActivity(
+                android.content.Intent(requireContext(), YushuMarketActivity::class.java)
+                    .putExtra(YushuMarketActivity.EXTRA_URL, url)
+                    .putExtra(YushuMarketActivity.EXTRA_TITLE, pageTitle),
+            )
+        }
+    }
+
+    /** 空标题分类 = 一条分隔线（视觉上把设置分成几段） */
+    private fun PreferenceScreen.divider() {
+        addCategory("") {
+            isIconSpaceReserved = false
+        }
+    }
+
+    override fun onCreatePreferences(
+        savedInstanceState: Bundle?,
+        rootKey: String?,
+    ) {
+        preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
+            // ═════════ 第一段：输入方案与词典 ═════════
+            addDestinationPreference(
+                R.string.schemata,
+                R.string.schemata_summary,
+                R.drawable.ic_round_view_list_24,
+                NavigationRoute.SchemaList,
+            )
+            addDestinationPreference(
+                R.string.user_dictionary,
+                R.string.user_dictionary_summary,
+                R.drawable.ic_baseline_book_24,
+                NavigationRoute.UserDict,
+            )
+
+            divider()
+
+            // ═════════ 第二段：两个站 ═════════
+            addWebPreference(
+                R.string.yushu_market,
+                R.string.yushu_market_summary,
+                R.drawable.ic_baseline_link_24,
+                YushuMarketActivity.MARKET_URL,
+                "媎文",
+            )
+            addWebPreference(
+                R.string.yushu_review,
+                R.string.yushu_review_summary,
+                R.drawable.ic_baseline_edit_24,
+                YushuMarketActivity.REVIEW_URL,
+                "用字复议",
+            )
+
+            divider()
+
+            // ═════════ 第三段：语音模型 ═════════
+            addPreference(
+                R.string.yushu_local_model,
+                R.string.yushu_local_model_summary,
+                R.drawable.ic_baseline_dock_to_bottom_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuModelsActivity::class.java),
+                )
+            }
+            addPreference(
+                R.string.yushu_cloud_model,
+                R.string.yushu_cloud_model_summary,
+                R.drawable.ic_baseline_sync_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuCloudActivity::class.java),
+                )
+            }
+            // 彤管：词表状态与手动更新（自动拉取在启动时后台跑，这里给个能看得见的入口）
+            addPreference(
+                R.string.yushu_nvbenwei,
+                R.string.yushu_nvbenwei_summary,
+                R.drawable.ic_baseline_sync_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuNvBenweiActivity::class.java),
+                )
+            }
+            // 彤管：进阶项。默认不配也能用，所以说明里先讲「一般不用填」
+            addPreference(
+                R.string.yushu_server,
+                R.string.yushu_server_summary,
+                R.drawable.ic_baseline_link_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuServerActivity::class.java),
+                )
+            }
+
+            divider()
+
+            // ═════════ 第四段：其余设置 ═════════
+            addDestinationPreference(
+                R.string.profile,
+                R.string.profile_summary,
+                R.drawable.ic_baseline_snippet_folder_24,
+                NavigationRoute.Profile,
+            )
+            addDestinationPreference(
+                R.string.general,
+                R.string.general_summary,
+                R.drawable.ic_baseline_tune_24,
+                NavigationRoute.General,
+            )
+            addDestinationPreference(
+                R.string.virtual_keyboard,
+                R.string.virtual_keyboard_summary,
+                R.drawable.ic_baseline_keyboard_24,
+                NavigationRoute.VirtualKeyboard,
+            )
+            addDestinationPreference(
+                R.string.candidates_window,
+                R.string.candidates_window_summary,
+                R.drawable.ic_baseline_list_alt_24,
+                NavigationRoute.CandidatesWindow,
+            )
+            addDestinationPreference(
+                R.string.theme,
+                R.string.theme_summary,
+                R.drawable.ic_baseline_color_lens_24,
+                NavigationRoute.Theme,
+            )
+            addDestinationPreference(
+                R.string.clipboard,
+                R.string.clipboard_summary,
+                R.drawable.ic_clipboard_24,
+                NavigationRoute.Clipboard,
+            )
+            addDestinationPreference(
+                R.string.advanced,
+                R.string.advanced_summary,
+                R.drawable.ic_baseline_more_horiz_24,
+                NavigationRoute.Advanced,
+            )
+        }
+    }
+}

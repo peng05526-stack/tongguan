@@ -1,0 +1,16 @@
+<!--
+  Ant Design Icons · 蚂蚁集团 · MIT License
+  原图：delete.svg  (viewBox 64 64 896 896)
+  本项目为 GPL-3.0-or-later；MIT 与 GPL 兼容，可分发。
+  2026-12-10 由 Material Icons 换成本图标（芃羽：不要国外素材）
+  注意：arc flag 已拆成独立数值，勿手工合并（Android 解析器不认 SVG 的缩写）
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M 360 184h -8c 4.4 0 8 -3.6 8 -8v 8h 304v -8c 0 4.4 3.6 8 8 8h -8v 72h 72v -80c 0 -35.3 -28.7 -64 -64 -64H 352c -35.3 0 -64 28.7 -64 64v 80h 72v -72zm 504 72H 160c -17.7 0 -32 14.3 -32 32v 32c 0 4.4 3.6 8 8 8h 60.4l 24.7 523c 1.6 34.1 29.8 61 63.9 61h 454c 34.2 0 62.3 -26.8 63.9 -61l 24.7 -523H 888c 4.4 0 8 -3.6 8 -8v -32c 0 -17.7 -14.3 -32 -32 -32zM 731.3 840H 292.7l -24.2 -512h 487l -24.2 512z" />
+</vector>

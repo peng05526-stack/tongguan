@@ -1,0 +1,18 @@
+{
+	"name": "女本位用字",
+	"segmentation": {
+		"type": "mmseg",
+		"dict": {
+			"type": "text",
+			"file": "nvbenwei.txt"
+		}
+	},
+	"conversion_chain": [
+		{
+			"dict": {
+				"type": "text",
+				"file": "nvbenwei.txt"
+			}
+		}
+	]
+}
