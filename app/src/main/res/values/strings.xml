@@ -298,4 +298,6 @@
     <string name="scheme_and_dict_summary">选输入方案、繁简标点；看你自己加的词和词频</string>
     <string name="yushu_my_dict">自己的词表</string>
     <string name="yushu_my_dict_summary">自己加的替换规则，只在这台手机生效，不用投票</string>
+    <string name="yushu_update">检查更新</string>
+    <string name="yushu_update_summary">从 GitHub 下载新版（当前 %1$s）</string>
 </resources>

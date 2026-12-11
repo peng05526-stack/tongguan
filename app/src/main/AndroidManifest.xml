@@ -132,6 +132,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.main.YushuUpdateActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.main.YushuMyDictActivity"
             android:exported="false" />
         <activity

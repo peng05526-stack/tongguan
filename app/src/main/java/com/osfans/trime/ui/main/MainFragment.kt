@@ -172,6 +172,15 @@ class MainFragment : PaddingPreferenceFragment() {
                     android.content.Intent(requireContext(), YushuServerActivity::class.java),
                 )
             }
+            addPreference(
+                R.string.yushu_update,
+                R.string.yushu_update_summary,
+                R.drawable.ic_baseline_sync_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuUpdateActivity::class.java),
+                )
+            }
 
             divider()
 
