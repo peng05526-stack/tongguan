@@ -6,7 +6,7 @@
 
 | 项 | 内容 |
 |---|---|
-| **本仓库** | <https://github.com/peng05526-stack/tongguan> |
+| **本仓库** | <https://github.com/peng05526-stack/tongguan-rime> |
 | **上游项目** | 同文 Trime —— <https://github.com/osfans/trime> |
 | **上游内核** | Rime 输入法引擎 —— <https://github.com/rime/librime> |
 | **上游许可** | GPL-3.0-or-later |

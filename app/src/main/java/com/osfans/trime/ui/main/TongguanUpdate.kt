@@ -28,11 +28,11 @@ import java.net.URL
 
 object TongguanUpdate {
     /** 仓库地址：改这里就能换更新源 */
-    private const val API = "https://api.github.com/repos/peng05526-stack/tongguan/releases/latest"
+    private const val API = "https://api.github.com/repos/peng05526-stack/tongguan-rime/releases/latest"
 
     /** 通道②用的两个地址：最新 release 的跳转、资产下载前缀 */
-    private const val LATEST = "https://github.com/peng05526-stack/tongguan/releases/latest"
-    private const val DL = "https://github.com/peng05526-stack/tongguan/releases/download"
+    private const val LATEST = "https://github.com/peng05526-stack/tongguan-rime/releases/latest"
+    private const val DL = "https://github.com/peng05526-stack/tongguan-rime/releases/download"
 
     /** APK 资产名形如 tongguan-trime-v20261211j-arm64-v8a.apk */
     private val ASSET = Regex("""^tongguan-trime-(v[\w.]+)-(arm64-v8a)\.apk$""")

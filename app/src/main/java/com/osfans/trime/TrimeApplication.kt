@@ -109,6 +109,7 @@ class TrimeApplication :
         com.osfans.trime.voice.HubConfig.init(this)
         // 预热女本位替换表：语音/手写不走 Rime 引擎，靠它补替换
         com.osfans.trime.util.NvBenwei.init(this)
+        com.osfans.trime.util.PerfTrace.init(this)
         // 后台从中央站拉一次最新词表（用字复议的已定案表）。
         // 拉不到就继续用包里自带的，绝不阻塞启动。
         Thread {

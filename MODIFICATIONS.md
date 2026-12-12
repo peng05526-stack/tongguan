@@ -4,7 +4,7 @@
 |---|---|
 | 上游仓库 | <https://github.com/osfans/trime> |
 | 上游许可 | GPL-3.0-or-later |
-| 本仓库 | <https://github.com/peng05526-stack/tongguan> |
+| 本仓库 | <https://github.com/peng05526-stack/tongguan-rime> |
 | 取得时间 | 2026-12（上游 `main`） |
 | 最后更新 | 2026-12-11 |
 

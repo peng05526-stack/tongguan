@@ -3,7 +3,7 @@
  *
  * 已修改：2026-12-11
  * 上游：https://github.com/osfans/trime （GPL-3.0-or-later）
- * 本 fork：https://github.com/peng05526-stack/tongguan
+ * 本 fork：https://github.com/peng05526-stack/tongguan-rime
  * 修改内容见仓库根目录 MODIFICATIONS.md
  */
 /*
