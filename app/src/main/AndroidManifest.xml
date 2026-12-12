@@ -136,7 +136,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".ui.main.YushuProposeActivity"
+            android:name=".ui.main.YushuLoginActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.main.YushuDailyActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.main.YushuSkinActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.main.YushuRankActivity"
             android:exported="false" />
         <activity
             android:name=".ui.main.YushuPerfActivity"

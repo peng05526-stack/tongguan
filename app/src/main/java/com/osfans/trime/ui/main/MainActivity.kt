@@ -173,10 +173,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** 登录键的菜单 id（避开系统占用的） */
+    private val MENU_LOGIN = 0x7F0F0001
+
+    /** 有登录就显示名字，没登录显示「登录」 */
+    private fun loginTitle(): String {
+        val n = com.osfans.trime.util.YushuStats.name(this)
+        return if (n.isNotBlank()) n else "登录"
+    }
+
     private fun setupToolbarMenu(menu: Menu) {
         val optionMenuItems = listOf(
-            menu.item(R.string.deploy, R.drawable.ic_baseline_refresh_reversed_24, showAsAction = true) {
-                viewModel.rime.launchOnReady { it.deploy() }
+            // 2026-12-13：循环符号（部署）换成登录键 —— 芃羽要能在 App 里看到登录状态。
+            // 用 CharSequence 那个重载：标题直接显示登录名，一眼能看出登没登。
+            menu.item(
+                loginTitle(),
+                R.drawable.ic_baseline_login_24,
+                showAsAction = true,
+            ) {
+                startActivity(android.content.Intent(this@MainActivity, YushuLoginActivity::class.java))
             },
             menu.item(R.string.test_input, R.drawable.ic_baseline_keyboard_24, showAsAction = true) {
                 testInputPanel?.show(window)

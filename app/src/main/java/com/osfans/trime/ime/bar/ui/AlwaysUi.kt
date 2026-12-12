@@ -82,13 +82,12 @@ class AlwaysUi(
 
     val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24, scope)
 
-    val floatingToggleButton = ToolButton(ctx, R.drawable.ic_baseline_picture_in_picture_alt_24, scope)
+    val floatingToggleButton = ToolButton(ctx, R.drawable.ic_floating_window_24, scope)
 
-    /** 彤管：剪贴板按钮，放在悬浮按钮左边 */
-    val clipboardButton =
-        ToolButton(ctx, R.drawable.ic_clipboard_24, scope).apply {
-            setOnClickListener { onButtonClick?.invoke("clipboard_window") }
-        }
+    // 2026-12-13：删掉这里原来加的剪贴板按钮（ic_clipboard_24）。
+    // 芃羽指出工具栏上有**两个**剪贴板图标：第 3 个是这个（画得像文档，认不出），
+    // 第 5 个是主题 tongwenfeng 里的 clipboard_button（ic@clipboard，就是 📋）。
+    // 保留主题那个（跟着主题走、可配置），删掉这里硬编码的。
 
     private val rightMostButton =
         ViewAnimator(ctx).apply {
@@ -121,13 +120,6 @@ class AlwaysUi(
             },
         )
         add(
-            clipboardButton,
-            lParams(rightWidth, rightHeight) {
-                before(floatingToggleButton)
-                centerVertically()
-            },
-        )
-        add(
             floatingToggleButton,
             lParams(rightWidth, rightHeight) {
                 before(rightMostButton)
@@ -145,7 +137,7 @@ class AlwaysUi(
             animator,
             lParams(matchConstraints, matchParent) {
                 after(leftMostButton)
-                before(clipboardButton)
+                before(floatingToggleButton)
                 endOfParent()
                 centerVertically()
             },
@@ -193,7 +185,7 @@ class AlwaysUi(
                 if (active) {
                     R.drawable.ic_baseline_dock_to_bottom_24
                 } else {
-                    R.drawable.ic_baseline_picture_in_picture_alt_24
+                    R.drawable.ic_floating_window_24
                 },
             )
             contentDescription =

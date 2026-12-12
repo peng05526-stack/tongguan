@@ -182,3 +182,22 @@ App 里默认连的中央站是作者自建的（统一词表、复议、档案�
 GPL-3.0-or-later，与上游一致。见 [LICENSE](LICENSE)。
 
 上游版权归 Rime 社区与 Trime 贡献者所有；本分支新增部分的版权归本仓库贡献者。
+
+## ☕ 支持一下
+
+彤管是免费、开源、无广告的。如果它帮到了你，欢迎请作者喝杯咖啡。
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/donate/wechat-pay.png" width="220" alt="微信收款码" /><br />
+      <sub>微信扫码 · 随心打赏</sub>
+    </td>
+    <td align="center">
+      <img src="docs/donate/alipay.png" width="220" alt="支付宝收款码" /><br />
+      <sub>支付宝扫码 · 支持信用卡/花呗</sub>
+    </td>
+  </tr>
+</table>
+
+打赏完全自愿，不影响任何功能。钱会用来付服务器和域名。

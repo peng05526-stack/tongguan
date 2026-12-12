@@ -141,17 +141,59 @@ class YushuMarketActivity : AppCompatActivity() {
         return box
     }
 
+    /**
+     * 把 App 的登录状态注入网页（2026-12-13，芃羽要求网页不再单独登录）。
+     *
+     * 网页读的是 localStorage 里这几个键：
+     *     yushu_token / yushu_name / yushu_role / lib_token
+     * 这里在页面脚本运行**之前**（onPageStarted）写进去，网页一打开就是登录状态。
+     *
+     * 用 evaluateJavascript 而不是 Cookie：token 本来就在 localStorage 里，
+     * 走 Cookie 还得改服务端，没必要。
+     */
+    private fun injectLoginState(view: WebView?) {
+        val v = view ?: return
+        val token = com.osfans.trime.util.YushuStats.token(this)
+        if (token.isBlank()) return
+        val name = com.osfans.trime.util.YushuStats.name(this)
+        // 用 JSON 转义，名字里带引号也不会破坏脚本
+        val js =
+            """
+            (function(){
+              try {
+                localStorage.setItem('yushu_token', ${org.json.JSONObject.quote(token)});
+                localStorage.setItem('lib_token', ${org.json.JSONObject.quote(token)});
+                localStorage.setItem('yushu_name', ${org.json.JSONObject.quote(name)});
+                localStorage.setItem('yushu_role', '');
+              } catch (e) {}
+            })();
+            """.trimIndent()
+        v.evaluateJavascript(js, null)
+    }
+
     private inner class MarketWebClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(
             view: WebView?,
             request: WebResourceRequest?,
         ): Boolean = false // 一律在 App 内打开
 
+        override fun onPageStarted(
+            view: WebView?,
+            url: String?,
+            favicon: android.graphics.Bitmap?,
+        ) {
+            super.onPageStarted(view, url, favicon)
+            // 页面脚本还没跑，先把登录状态种进去
+            injectLoginState(view)
+        }
+
         override fun onPageFinished(
             view: WebView?,
             url: String?,
         ) {
             super.onPageFinished(view, url)
+            // 再补一次：有些页面会在 DOMContentLoaded 后才读 localStorage
+            injectLoginState(view)
             webView.visibility = LinearLayout.VISIBLE
             errorBox.visibility = LinearLayout.GONE
         }

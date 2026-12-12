@@ -771,6 +771,8 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         inputView?.dismissCandidateActionMenu()
         candidatesView?.dismissCandidateActionMenu()
         inputDeviceManager.onFinishInputView()
+        // 彤管：收键盘时把攒着的字数报上去（不等攒满 200）
+        runCatching { com.osfans.trime.util.YushuStats.flush(this) }
         // 按帧合并的坑：离开输入框前把攒下的组合文本落地，
         // 否则这最后一下按键会丢字。
         flushComposingNow()
@@ -906,6 +908,11 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 if (NumberMemory.remember(text)) mainHandler.post { schedulePhraseDeploy() }
             }.start()
         }
+
+        // 彤管：输入字数统计（每日冲榜）。只数字，不记内容；攒够 200 字才发一次网络请求。
+        // 用 runCatching 包住：统计坏了也绝不能影响上屏。
+        runCatching { com.osfans.trime.util.YushuStats.add(this, text) }
+
         com.osfans.trime.util.PerfTrace.mark("commitText", (System.nanoTime() - __perfT0) / 1_000_000)
     }
 

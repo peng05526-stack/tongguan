@@ -170,7 +170,7 @@ preset_color_schemes:
   default:
     name: "标准配色！"  #方案名称
     author: 风花絮 #作者信息
-    dark_scheme: steam
+    dark_scheme: yushu_dark
     back_color: *color2 #候选区背景状态栏
     candidate_separator_color: *color2 #候选分割背景
     candidate_text_color: *color1 #候选文本
@@ -216,6 +216,85 @@ preset_color_schemes:
     th4: *color1 #第四行文字颜色
 
 #--------配色开始----------------#
+  # ═════════ 彤管：深色配色（2026-12-13 加）════════
+  # 芃羽的朋友要一套「近黑底 + 深灰按键 + 白字」的皮肤。
+  # 想切换：设置 → 主题 → 配色方案 → 彤管·暗夜
+  # 想微调：改下面这些 0xAARRGGBB 就行，不用碰代码。
+  yushu_dark:
+    name: "彤管·暗夜"
+    author: 彤管
+    dark_scheme: yushu_dark
+
+    # 候选区
+    back_color: 0xFF1C1C1E
+    border_color: 0xFF2C2C2E
+    candidate_separator_color: 0xFF2C2C2E
+    candidate_text_color: 0xFFEDEDED
+    comment_text_color: 0xFF8E8E93
+    hilited_back_color: 0xFF2C2C2E
+    hilited_candidate_back_color: 0xFF48484A
+    hilited_candidate_text_color: 0xFFFFFFFF
+    hilited_comment_text_color: 0xFFC7C7CC
+
+    # 按键
+    key_back_color: 0xFF3A3A3C
+    key_border_color: 0xFF3A3A3C
+    key_text_color: 0xFFFFFFFF
+    key_symbol_color: 0xFFAEAEB2
+    keyboard_back_color: 0xFF1C1C1E
+    label_color: 0xFFAEAEB2
+
+    # 高亮（按下）
+    hilited_key_back_color: 0xFF505054
+    hilited_key_border_color: 0xFF505054
+    hilited_key_text_color: 0xFFFFFFFF
+    hilited_key_symbol_color: 0xFFAEAEB2
+
+    # 关闭状态
+    off_key_back_color: 0xFF2C2C2E
+    off_key_border_color: 0xFF2C2C2E
+    off_key_text_color: 0xFF8E8E93
+    hilited_off_key_back_color: 0xFF505054
+    hilited_off_key_border_color: 0xFF505054
+    hilited_off_key_text_color: 0xFFFFFFFF
+
+    # 打开状态
+    on_key_back_color: 0xFF0A84FF
+    on_key_border_color: 0xFF0A84FF
+    on_key_text_color: 0xFFFFFFFF
+    hilited_on_key_back_color: 0xFF409CFF
+    hilited_on_key_border_color: 0xFF409CFF
+    hilited_on_key_text_color: 0xFFFFFFFF
+
+    # 编码区
+    text_color: 0xFF0A84FF
+    hilited_text_color: 0xFF0A84FF
+    text_back_color: 0xFF1C1C1E
+
+    # 提示
+    preview_back_color: 0xFF48484A
+    preview_text_color: 0xFFFFFFFF
+
+    # 特殊键：空格 / 回车 / 功能 / 退格
+    bkg: 0xFF3A3A3C
+    tkg: 0xFFFFFFFF
+    benter: 0xFF0A84FF
+    tenter: 0xFFFFFFFF
+    bgn: 0xFF2C2C2E
+    tgn: 0xFFEDEDED
+    bbs: 0xFF2C2C2E
+    tbs: 0xFFEDEDED
+
+    # 三行键盘（保持统一，不搞花活）
+    bh1: 0xFF3A3A3C
+    th1: 0xFFFFFFFF
+    bh2: 0xFF3A3A3C
+    th2: 0xFFFFFFFF
+    bh3: 0xFF3A3A3C
+    th3: 0xFFFFFFFF
+    baoe: 0xFF3A3A3C
+    taoe: 0xFFAEAEB2
+
   yushe:
     name: 預設／default #方案名稱
     author: osfans #作者資訊

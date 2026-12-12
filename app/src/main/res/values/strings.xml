@@ -304,4 +304,10 @@
     <string name="yushu_perf_summary">打字卡顿时看这里：每键各环节耗时</string>
     <string name="yushu_propose">写提案（原生输入，不卡）</string>
     <string name="yushu_propose_summary">直接用原生输入框写理由，长文也不卡；提交到复议站</string>
+    <string name="yushu_rank">输入字数榜</string>
+    <string name="yushu_rank_summary">每日冲榜 · 看今天谁打得最多（只统计字数，不记内容）</string>
+    <string name="yushu_daily">输入日报</string>
+    <string name="yushu_daily_summary">今天打了多少字、近七天走势、累计相当于读完哪本书</string>
+    <string name="yushu_skin">皮肤</string>
+    <string name="yushu_skin_summary">换键盘配色，点一下就生效，不用重新部署</string>
 </resources>
