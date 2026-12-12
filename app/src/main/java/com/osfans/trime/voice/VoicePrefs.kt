@@ -28,6 +28,7 @@ object VoicePrefs {
     private const val PREFS = "yushu_voice"
     private const val K_CLOUD_FIRST = "cloud_preferred"
     private const val K_POLISH = "polish_enabled"
+    private const val K_ENGINE = "engine_mode"
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -57,4 +58,24 @@ object VoicePrefs {
         set(v) {
             p()?.edit()?.putBoolean(K_POLISH, v)?.apply()
         }
+
+    /**
+     * 语音引擎模式。
+     *
+     * 芃羽 2026-12-13：设置页要能直接看到用哪个引擎，不能藏在云端页里。
+     *
+     *   "local"  —— 只跑本地 SenseVoice，不联网，最快
+     *   "pool"   —— 走站长的公共体验池（每天 20 次，全站串行，可能排队）
+     *   "own"    —— 用自己填的 API Key 直连 MiniMax（不限次，不排队）
+     *
+     * 默认 "local"：没配任何东西的人开箱即用，也不会偷偷花站长的钱。
+     */
+    var engineMode: String
+        get() = p()?.getString(K_ENGINE, "local") ?: "local"
+        set(value) {
+            p()?.edit()?.putString(K_ENGINE, value)?.apply()
+            // 兼容老逻辑：非 local 就等于「云端优先」
+            cloudPreferred = value != "local"
+        }
 }
+

@@ -194,6 +194,42 @@ class MainFragment : PaddingPreferenceFragment() {
                 )
             }
 
+            // 语音识别引擎：三选一（芃羽 2026-12-13 要求放进设置页）
+            // 本地最快 / 公共池可能排队 / 自己的 Key 不限次
+            run {
+                val modes =
+                    arrayOf(
+                        com.osfans.trime.voice.VoicePrefs::class.java,
+                    )
+                val labels =
+                    arrayOf(
+                        getString(R.string.yushu_engine_local),
+                        getString(R.string.yushu_engine_pool),
+                        getString(R.string.yushu_engine_own),
+                    )
+                val values = arrayOf("local", "pool", "own")
+                val cur = com.osfans.trime.voice.VoicePrefs.engineMode
+                val curIdx = values.indexOf(cur).coerceAtLeast(0)
+                addPreference(
+                    R.string.yushu_engine_mode,
+                    labels[curIdx],
+                    R.drawable.ic_baseline_record_voice_over_24,
+                ) {
+                    androidx.appcompat.app.AlertDialog
+                        .Builder(requireContext())
+                        .setTitle(R.string.yushu_engine_mode)
+                        .setSingleChoiceItems(labels, curIdx) { d, which ->
+                            com.osfans.trime.voice.VoicePrefs.engineMode = values[which]
+                            d.dismiss()
+                            // 重建设置页让摘要刷新
+                            (activity as? androidx.appcompat.app.AppCompatActivity)
+                                ?.recreate()
+                        }
+                        .setNegativeButton("取消", null)
+                        .show()
+                }
+            }
+
             // 彤管：进阶项。默认不配也能用，所以说明里先讲「一般不用填」
             addPreference(
                 R.string.yushu_server,

@@ -157,19 +157,39 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
         VoiceTrigger.reset()
     }
 
+    /**
+     * 单次录音上限（毫秒）。
+     *
+     * 芃羽 2026-12-13：公共体验池是全站串行的，一段 15 秒的 WAV 是 480 KB，
+     * 在 3 Mbps 的机器上要转发 1.3 秒；如果人人都录一分钟，队伍立刻堵死。
+     * 15 秒既够说完整一句话，又保证一次往返在 2 秒内。
+     */
+    private val MAX_RECORD_MS = 15_000L
+
+    /** 录音计时器（每秒跳一次，用来显示倒计时 + 到点自动停） */
+    private var ticker: Runnable? = null
+    private var recordStartAt = 0L
+
     private fun dp(v: Int) = (v * context.resources.displayMetrics.density).toInt()
 
     private fun startListening() {
         Thread {
             // 彤管：云端开了就**不跑本地**（省电省 CPU），云端超时/失败时才回落本地。
             // 芃羽：「云端的开了，本地的就关了啊，云端的超时了再上本地的」
-            val cloud = CloudAsr.available()
-            val cloudMode = cloud && VoicePrefs.cloudPreferred
+            // 三种模式：local 只跑本地；pool 走服务器公共池；own 用自己的 Key
+            val mode = VoicePrefs.engineMode
+            val cloud = when (mode) {
+                "pool" -> true
+                "own" -> CloudAsr.available()
+                else -> false
+            }
+            val cloudMode = cloud
 
             if (cloudMode) {
                 asr = null
                 main.post {
-                    statusView.text = "云端识别 · 超时回落本地"
+                    statusView.text =
+                        if (mode == "pool") "公共体验池 · 可能排队" else "云端识别 · 超时回落本地"
                     beginCapture()
                 }
                 return@Thread
@@ -211,6 +231,42 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
         }.start()
     }
 
+    /** 每秒刷新倒计时；到 15 秒自动停止并发送。 */
+    private fun startTicker() {
+        stopTicker()
+        recordStartAt = System.currentTimeMillis()
+        val r =
+            object : Runnable {
+                override fun run() {
+                    if (finished || !recording) return
+                    val elapsed = System.currentTimeMillis() - recordStartAt
+                    val leftMs = MAX_RECORD_MS - elapsed
+                    if (leftMs <= 0) {
+                        // 到点：自动结束并发送，不用用户松手
+                        statusView.text = "够长了，正在识别…"
+                        endAndDeliver()
+                        return
+                    }
+                    val left = (leftMs + 999) / 1000
+                    val base =
+                        when (VoicePrefs.engineMode) {
+                            "pool" -> "正在听…（公共池）"
+                            "own" -> "正在听…（自己的 Key）"
+                            else -> "正在听…"
+                        }
+                    statusView.text = "$base  剩 ${left} 秒"
+                    main.postDelayed(this, 250)
+                }
+            }
+        ticker = r
+        main.post(r)
+    }
+
+    private fun stopTicker() {
+        ticker?.let { main.removeCallbacks(it) }
+        ticker = null
+    }
+
     private fun beginCapture() {
         val engine = asr
         if (finished) return
@@ -239,7 +295,13 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
         pcmTotal = 0
         rec.startRecording()
         recording = true
-        statusView.text = if (CloudAsr.available()) "正在听…（云端优先）" else "正在听…"
+        statusView.text =
+            when (VoicePrefs.engineMode) {
+                "pool" -> "正在听…（公共池）"
+                "own" -> "正在听…（自己的 Key）"
+                else -> "正在听…"
+            }
+        startTicker()
         if (stopRequested) {
             endAndDeliver()
             return
@@ -283,6 +345,7 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
             return
         }
         recording = false
+        stopTicker()
         statusView.text = "识别中…"
         micButton.isEnabled = false
         micButton.alpha = 0.4f
@@ -298,7 +361,13 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
             var recognized = localText
             val t0 = System.currentTimeMillis()
             var cloudUsed = false
-            val cloudMode = CloudAsr.available() && VoicePrefs.cloudPreferred
+            val engineMode = VoicePrefs.engineMode
+            val cloudMode =
+                when (engineMode) {
+                    "pool" -> true
+                    "own" -> CloudAsr.available()
+                    else -> false
+                }
 
             if (cloudMode && pcm.isNotEmpty()) {
                 main.post { if (!finished) statusView.text = "云端识别中…" }
@@ -306,7 +375,11 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
                 val cloud =
                     runCatching {
                         CloudAsr.writeWav(wav, pcm, SAMPLE_RATE)
-                        CloudAsr.transcribe(wav)
+                        if (engineMode == "pool") {
+                            CloudAsr.transcribeViaPool(wav)
+                        } else {
+                            CloudAsr.transcribe(wav)
+                        }
                     }.getOrNull().orEmpty().trim()
                 runCatching { wav.delete() }
                 if (cloud.isNotEmpty()) {
@@ -388,6 +461,7 @@ class VoiceWindow(di: DI) : BoardWindow.BarBoardWindow(di) {
     }
 
     private fun cancelAndClose() {
+        stopTicker()
         if (finished) return
         finished = true
         recording = false

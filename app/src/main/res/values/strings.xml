@@ -310,4 +310,8 @@
     <string name="yushu_daily_summary">今天打了多少字、近七天走势、累计相当于读完哪本书</string>
     <string name="yushu_skin">皮肤</string>
     <string name="yushu_skin_summary">换键盘配色，点一下就生效，不用重新部署</string>
+    <string name="yushu_engine_mode">语音识别引擎</string>
+    <string name="yushu_engine_local">本地 SenseVoice（不联网，最快）</string>
+    <string name="yushu_engine_pool">公共体验池（每天 20 次，可能排队）</string>
+    <string name="yushu_engine_own">自己的 API Key（不限次，不排队）</string>
 </resources>

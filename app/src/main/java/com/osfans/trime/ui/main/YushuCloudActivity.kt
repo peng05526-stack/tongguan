@@ -35,8 +35,13 @@ import kotlin.concurrent.thread
 class YushuCloudActivity :
     AppCompatActivity() {
     private lateinit var keyInput: EditText
+    /** 主线程 Handler（查余量是后台线程，回来要切主线程） */
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     private lateinit var statusText: TextView
     private lateinit var balanceText: TextView
+    private lateinit var poolText: TextView
+    private lateinit var queueText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,7 +67,7 @@ class YushuCloudActivity :
         root.addView(statusText)
 
         // ── Key 输入 ──
-        root.addView(label("API Key"))
+        root.addView(label("自己的 API Key（填了就不走公共池，不限次数、不排队）"))
         keyInput =
             EditText(this).apply {
                 setSingleLine()
@@ -101,6 +106,37 @@ class YushuCloudActivity :
             },
         )
         root.addView(row)
+
+        // ── 公共体验池（芃羽 2026-12-13：不排队要让人看得见）──
+        root.addView(section("公共体验池"))
+        poolText =
+            TextView(this).apply {
+                text = "正在查余量…"
+                textSize = 14f
+                setPadding(0, dp(6), 0, dp(2))
+            }
+        root.addView(poolText)
+        queueText =
+            TextView(this).apply {
+                text = ""
+                textSize = 13f
+                setTextColor(0xFF888888.toInt())
+                setPadding(0, dp(2), 0, dp(6))
+            }
+        root.addView(queueText)
+        root.addView(
+            Button(this).apply {
+                text = "刷新余量"
+                setOnClickListener { fetchPool() }
+            },
+        )
+        root.addView(
+            hint(
+                "公共池是站长自己的套餐，全站**同时只跑 1 路**，所以可能排队。\n" +
+                    "每人每天 20 次，只算真正识别出结果的（失败不扣）。\n" +
+                    "下面填了自己的 Key 就完全不走公共池 —— 不限次数、不排队。",
+            ),
+        )
 
         // ── 速度取舍 ──
         root.addView(section("识别方式与速度"))
@@ -172,6 +208,75 @@ class YushuCloudActivity :
 
         setContentView(ScrollView(this).apply { addView(root) })
         refreshStatus()
+        fetchPool()
+    }
+
+    /** 查公共池余量 + 排队情况（走 /api/voice/status）。 */
+    private fun fetchPool() {
+        poolText.text = "正在查余量…"
+        Thread {
+            val out =
+                runCatching {
+                    val base = com.osfans.trime.BuildConfig.YUSHU_HUB.trimEnd('/')
+                    val anon = com.osfans.trime.util.YushuStats.anonId(this)
+                    val tok = com.osfans.trime.util.YushuStats.token(this)
+                    val q =
+                        buildString {
+                            append("?anon=").append(anon)
+                            if (tok.isNotBlank()) append("&token=").append(tok)
+                        }
+                    val conn =
+                        (java.net.URL("$base/api/voice/status$q").openConnection()
+                            as java.net.HttpURLConnection).apply {
+                            connectTimeout = 8000
+                            readTimeout = 12000
+                            requestMethod = "GET"
+                        }
+                    val body =
+                        conn.inputStream.bufferedReader().use { it.readText() }
+                    conn.disconnect()
+                    org.json.JSONObject(body)
+                }.getOrNull()
+
+            main.post {
+                if (out == null) {
+                    poolText.text = "查不到余量（网络或服务器问题）"
+                    queueText.text = ""
+                    return@post
+                }
+                val limit = out.optInt("limit", 20)
+                val used = out.optInt("used", 0)
+                val remain = out.optInt("remain", limit)
+                val pool = out.optJSONObject("pool")
+                val closed = pool?.optBoolean("closed") ?: false
+                val available = out.optBoolean("available", false)
+
+                poolText.text =
+                    when {
+                        !available && closed ->
+                            "今日公共体验额度已满。明天再来，或在下面填自己的 API Key。"
+                        !available ->
+                            "公共体验暂未开放。可以在下面填自己的 API Key 直接用。"
+                        else ->
+                            "今天还剩 $remain 次（已用 $used / $limit）"
+                    }
+
+                val ahead = out.optInt("ahead", 0)
+                val eta = out.optInt("eta_seconds", 0)
+                val pct = pool?.optInt("percent", 0) ?: 0
+                val quota = pool?.optInt("quota", 0) ?: 0
+                val sb = StringBuilder()
+                if (ahead > 0) {
+                    sb.append("当前排队 $ahead 位，预计等 $eta 秒")
+                } else {
+                    sb.append("现在没人排队，随时可用")
+                }
+                if (quota > 0) {
+                    sb.append("　·　全站已用 $pct%")
+                }
+                queueText.text = sb.toString()
+            }
+        }.start()
     }
 
     private fun refreshStatus() {

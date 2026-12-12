@@ -104,6 +104,7 @@ class TrimeApplication :
 
     override fun onCreate() {
         com.osfans.trime.voice.CloudKey.init(this)
+        com.osfans.trime.voice.CloudAsr.init(this)
         com.osfans.trime.voice.VoicePrefs.init(this)
         // 同步服务器：用户自己填；不填就不联网同步（默认状态）
         com.osfans.trime.voice.HubConfig.init(this)

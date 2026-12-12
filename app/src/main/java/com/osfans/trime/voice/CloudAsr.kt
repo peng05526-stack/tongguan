@@ -27,11 +27,85 @@ import java.util.UUID
 object CloudAsr {
     private const val TAG = "CloudAsr"
     private const val ENDPOINT = "https://api.minimax.cn/v1/speech_to_text"
+
+    private lateinit var appContext: android.content.Context
     private const val MODEL = "asr-1.0"
     private const val TIMEOUT_MS = 10_000
 
     /** 用户自己配了 key 才算可用（包里不再内置 key） */
+    /** 自己填了 Key 就算云端可用（公共池另算，见 VoicePrefs.engineMode）。 */
+    fun init(ctx: android.content.Context) {
+        appContext = ctx.applicationContext
+    }
+
     fun available(): Boolean = CloudKey.has()
+
+    /** 公共池能不能用：服务器上开了就有。 */
+    fun poolAvailable(): Boolean = VoicePrefs.engineMode == "pool"
+
+    /** 走公共体验池识别（服务器代传，Key 不进 APK）。 */
+    fun transcribeViaPool(wav: File): String? {
+        if (!wav.exists() || wav.length() == 0L) return null
+        if (wav.length() > 20L * 1024 * 1024) {
+            Log.w(TAG, "音频超过 20 MB，跳过公共池")
+            return null
+        }
+        var conn: HttpURLConnection? = null
+        return try {
+            val base = com.osfans.trime.BuildConfig.YUSHU_HUB.trimEnd('/')
+            val anon = com.osfans.trime.util.YushuStats.anonId(appContext)
+            val tok = com.osfans.trime.util.YushuStats.token(appContext)
+            val q =
+                buildString {
+                    append("?anon=").append(java.net.URLEncoder.encode(anon, "UTF-8"))
+                    if (tok.isNotBlank()) {
+                        append("&token=").append(java.net.URLEncoder.encode(tok, "UTF-8"))
+                    }
+                }
+            val url = URL("$base/api/voice/asr$q")
+            conn =
+                (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 8000
+                    // 排队最多 25 秒 + 识别时间，留够
+                    readTimeout = 45000
+                    setRequestProperty("Content-Type", "audio/wav")
+                    useCaches = false
+                }
+            conn.outputStream.use { out -> wav.inputStream().use { it.copyTo(out, 16 * 1024) } }
+
+            val code = conn.responseCode
+            val body =
+                (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+
+            val o = runCatching { JSONObject(body) }.getOrNull()
+            if (o == null) {
+                Log.w(TAG, "公共池返回的不是 JSON（HTTP $code）：${body.take(200)}")
+                return null
+            }
+            if (!o.optBoolean("ok", false)) {
+                poolLastError = o.optString("error").ifBlank { "公共池暂不可用" }
+                Log.w(TAG, "公共池失败：$poolLastError")
+                return null
+            }
+            poolLastError = ""
+            o.optString("text").trim().ifBlank { null }
+        } catch (e: Exception) {
+            poolLastError = "连不上服务器：${e.message}"
+            Log.w(TAG, "公共池请求异常", e)
+            null
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
+    }
+
+    /** 最近一次公共池的失败原因，给界面显示用。 */
+    @Volatile
+    var poolLastError: String = ""
+        private set
+
 
     /**
      * 把 16bit 单声道 PCM 写成 WAV，供上传。
