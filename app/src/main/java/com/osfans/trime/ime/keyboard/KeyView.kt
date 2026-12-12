@@ -146,11 +146,11 @@ class KeyView(
                 val ic = service.currentInputConnection
                 when {
                     delta < 0 -> {
-                        val beforeText = ic.getTextBeforeCursor(1, 0) ?: ""
-                        if (beforeText.isNotEmpty()) {
-                            deletedTextBuffer.addFirst(beforeText.toString())
-                            ic.deleteSurroundingText(1, 0)
-                        }
+                        // 2026-12-12：去掉 getTextBeforeCursor(1, 0)。
+                        // 原来滑动删除每格要「读一个字 + 删一个字」= 两次跨进程 IPC，
+                        // WebView 里要过 Chromium 渲染器，比按退格更卡。
+                        // 现在只发删除；代价是往右滑「还原滑删」没有内容可还原。
+                        ic.deleteSurroundingText(1, 0)
                     }
 
                     delta > 0 -> {

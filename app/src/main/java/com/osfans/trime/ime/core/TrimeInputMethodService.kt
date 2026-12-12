@@ -533,6 +533,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             candidatesEnd,
         )
         cursorUpdateIndex += 1
+        // 2026-12-11：记住「有没有选中文本」，updateComposingText 就不必每词去问
+        // InputConnection（WebView 里那是跨进程同步 IPC，很贵）。
+        hasSelection = newSelStart != newSelEnd
         handleCursorUpdate(newSelStart, newSelEnd, candidatesStart, candidatesEnd, cursorUpdateIndex)
         inputView?.updateSelection(newSelStart, newSelEnd)
     }
@@ -768,6 +771,9 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         inputView?.dismissCandidateActionMenu()
         candidatesView?.dismissCandidateActionMenu()
         inputDeviceManager.onFinishInputView()
+        // 按帧合并的坑：离开输入框前把攒下的组合文本落地，
+        // 否则这最后一下按键会丢字。
+        flushComposingNow()
         currentInputConnection?.apply {
             finishComposingText()
             monitorCursorAnchor(false)
@@ -790,6 +796,23 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val undoDeleted = ArrayDeque<String>()
     private var undoRecording = true
 
+    /**
+     * 关掉「退格前读光标前一个字符」这个动作。
+     *
+     * 2026-12-12：芃羽说退格卡得受不了，提出去掉这个回退功能。
+     * 这个读操作是退格路径上唯一的额外跨进程 IPC，去掉它之后退格只剩真正删字那一次。
+     * 代价：「长按退格下滑撤销」没有内容可还原。
+     */
+    private val undoDeleteDisabled = true
+
+    /**
+     * 一轮连续退格已经开始。
+     * 用来跳过「查光标前一个字符」那次跨进程 IPC —— 见 captureDeletedCharBeforeCursor。
+     * 任何正常上屏（commitText）都会把它清掉，表示这一轮退格结束。
+     */
+    @Volatile
+    private var deletingRun = false
+
     /** 彤管：记住一段被删掉的文字，供撤销使用。 */
     fun rememberDeleted(text: String) {
         if (!undoRecording || text.isEmpty()) return
@@ -804,16 +827,34 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     /**
      * 彤管：在真正发出退格之前，抓光标前一个字符存进撤销栈。
      * 有编码时不记录——那时删掉的是 Rime 的编码，不是正文。
+     *
+     * 2026-12-12 晚：**整个关掉**（芃羽要求）。
+     *
+     * 前因：这里原来每次退格都调 ic.getTextBeforeCursor(2, 0) —— 跨进程同步 IPC。
+     * 后来改成「一轮连续退格只查第一次」，他说还是卡，提出干脆去掉这个回退功能。
+     *
+     * 关掉之后退格路径上就**一次 IPC 都不剩**了（只剩真正删字的 deleteSurroundingText）。
+     * 代价：「长按退格下滑撤销」这个手势不再有内容可还原，等于停用。
+     * 想恢复就把下面这行的 return 删掉。
      */
     fun captureDeletedCharBeforeCursor() {
+        if (undoDeleteDisabled) return
+        val __bsT0 = System.nanoTime()
         val ic = currentInputConnection ?: return
         if (rime.run { statusCached }.isComposing) return
+        // 按帧合并：读光标前内容前先落地，否则读到的是还没写进去的旧状态
+        flushComposingNow()
         val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: return
         if (before.isEmpty()) return
         val last = before.last()
         // emoji 等代理对成对记录，避免撤销时插出半个字符
         val text = if (Character.isLowSurrogate(last) && before.length >= 2) before.takeLast(2) else last.toString()
         rememberDeleted(text)
+        deletingRun = true
+        com.osfans.trime.util.PerfTrace.mark(
+            "backspace-getTextBeforeCursor",
+            (System.nanoTime() - __bsT0) / 1_000_000,
+        )
     }
 
     /** 彤管：撤销最近一次删除，成功返回 true。 */
@@ -833,8 +874,13 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     }
 
     fun commitText(text: String) {
+        // 2026-12-11：每键耗时埋点（排查「App 内 WebView 输入卡」）
+        val __perfT0 = System.nanoTime()
         // 彤管：用户开始输入新内容，之前的删除不可再撤销（避免插到新内容中间）
         if (undoRecording) clearUndoStack()
+        // 按帧合并的坑：上屏前必须先把攒下的组合文本写进去，
+        // 否则会出现「组合文字晚于上屏内容」的乱序。
+        flushComposingNow()
         val ic = currentInputConnection ?: return
 
         // when composing text equals commit content, finish composing text as-is
@@ -845,6 +891,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
         lastCommittedText = text
         composingText = ""
+        deletingRun = false
         InputFeedbackManager.textCommitSpeak(text)
 
         // 彤管：学习「上一个词 -> 这个词」，并给出下一个词的候选
@@ -859,6 +906,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 if (NumberMemory.remember(text)) mainHandler.post { schedulePhraseDeploy() }
             }.start()
         }
+        com.osfans.trime.util.PerfTrace.mark("commitText", (System.nanoTime() - __perfT0) / 1_000_000)
     }
 
     /** 彤管：开始输入新内容时收起「下一个词」预测 */
@@ -1041,6 +1089,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         metaState: Int = 0,
     ): Boolean {
         val ic = currentInputConnection ?: return false
+        flushComposingNow() // 按帧合并：发按键前先落地
         return ic.sendKeyEvent(
             KeyEvent(
                 eventTime,
@@ -1063,6 +1112,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         metaState: Int = 0,
     ): Boolean {
         val ic = currentInputConnection ?: return false
+        flushComposingNow() // 按帧合并：发按键前先落地
         return ic.sendKeyEvent(
             KeyEvent(
                 eventTime,
@@ -1329,28 +1379,74 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     /** Returns false when there is no editor to write to, so a caller can retry later. */
     internal fun updateComposingText(text: String): Boolean {
-        val ic = currentInputConnection ?: return false
-        if (composingText.isNotEmpty() || text.isNotEmpty()) {
-            // 2026-12-11 彤管优化：原来**每次组合更新**都调 getSelectedText(0)，
-            // 而这是跨进程 IPC —— 普通 EditText 还好，WebView 里要走 JS 同步取选中态，
-            // 慢一个数量级，表现为「在网页输入框里每敲一个键都延迟」（芃羽反馈）。
-            // 选中文本的检查只需在**一次新组合开始时**做一次：组合已在进行时，
-            // 选中区早被 setComposingText 替换掉了，重复检查没有意义。
-            if (composingText.isEmpty() && text.isNotEmpty()) {
-                if (!ic.getSelectedText(0).isNullOrEmpty()) {
-                    ic.deleteSurroundingText(1, 0)
-                }
+        if (currentInputConnection == null) return false
+        // 2026-12-11 彤管优化（第三轮：按帧合并，专治 App 内 WebView 卡顿）
+        //
+        // 前两轮已经把每键的 IPC 从 4 次降到 1 次，但 WebView 里还是卡。
+        // 原因：WebView 的 InputConnection 跨进程到 Chromium 渲染器，**每次调用都是同步等待**，
+        // 而 Chrome 自己有 IME 事件合批优化，所以同一个网页在 Chrome 里不卡、在 App 内 WebView 里卡。
+        //
+        // 这一轮把 setComposingText 也合批：按键只记录最新文本，
+        // 用 postOnAnimation 在下一帧统一提交一次。同一帧内连按多次 → 只提交最后一次，
+        // 连续输入的 IPC 次数减少一半以上。代价是最多 16ms 延迟，人感知不到。
+        pendingComposing = text
+        if (!composingScheduled) {
+            composingScheduled = true
+            // InputMethodService 没有 Activity 的 window.decorView，
+            // 挂到输入法自己的视图上（拿不到就退化为直接提交，绝不丢字）。
+            val anchor: android.view.View? = inputView ?: candidatesView
+            if (anchor != null) {
+                anchor.postOnAnimation { flushComposing() }
+            } else {
+                composingScheduled = false
+                flushComposing()
             }
-            // 同上：begin/endBatchEdit 是给「连续多次编辑」用的，
-            // 这里只有一次 setComposingText，包起来纯属多两次 IPC。
+        }
+        return true
+    }
+
+    /** 待提交的组合文本（按帧合并用） */
+    private var pendingComposing: String? = null
+    private var composingScheduled = false
+
+    /** 把攒下的组合文本真正写进 InputConnection。主线程调用。 */
+    private fun flushComposing() {
+        val __perfT0 = System.nanoTime()
+        composingScheduled = false
+        val text = pendingComposing ?: return
+        pendingComposing = null
+        val ic = currentInputConnection ?: return
+        if (text == composingText) return // 这一帧没变化，不碰 InputConnection
+
+        if (composingText.isNotEmpty() || text.isNotEmpty()) {
+            if (composingText.isEmpty() && text.isNotEmpty() && hasSelection) {
+                // 有选中文本时，第一次组合要先删掉它，否则会插在选中内容前面。
+                ic.deleteSurroundingText(1, 0)
+                hasSelection = false
+            }
             ic.setComposingText(text, 1)
             if (text.isEmpty()) {
                 ic.finishComposingText()
             }
         }
         composingText = text
-        return true
+        com.osfans.trime.util.PerfTrace.mark("setComposingText", (System.nanoTime() - __perfT0) / 1_000_000)
     }
+
+    /**
+     * 立刻把待提交的组合文本落地。
+     * 上屏（commitText）、丢焦点、切换输入框之前必须先调这个，
+     * 否则合批里的内容还没写进去，顺序就乱了。
+     */
+    private fun flushComposingNow() {
+        if (composingScheduled || pendingComposing != null) {
+            flushComposing()
+        }
+    }
+
+    /** 由 onUpdateSelection 维护：当前是否有选中文本。避免每键去问 InputConnection。 */
+    @Volatile
+    private var hasSelection: Boolean = false
 
     fun getActiveText(type: Int): String {
         val rimeComposition = rime.run { compositionCached }

@@ -63,7 +63,7 @@ class MainFragment : PaddingPreferenceFragment() {
         }
     }
 
-    /** 用内置 WebView 打开一个网址 */
+    /** 用内置 WebView 打开一个网址（网页不能跳出去，芃羽 2026-12-12 明确要求） */
     private fun PreferenceGroup.addWebPreference(
         @StringRes title: Int,
         @StringRes summary: Int,
@@ -119,6 +119,17 @@ class MainFragment : PaddingPreferenceFragment() {
                 YushuMarketActivity.REVIEW_URL,
                 "用字复议",
             )
+            // 长文在网页里写会卡（WebView 的 InputConnection 跨进程等结果），
+            // 所以另给一个原生输入框的写作页；网页入口保留，看资料还是用它。
+            addPreference(
+                R.string.yushu_propose,
+                R.string.yushu_propose_summary,
+                R.drawable.ic_baseline_edit_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuProposeActivity::class.java),
+                )
+            }
             // 2026-12-11：词表两项挪到复议下面 —— 复议定案的结果就是统一词表，
             // 放一起才看得出前后关系。
             addPreference(
@@ -170,6 +181,15 @@ class MainFragment : PaddingPreferenceFragment() {
             ) {
                 startActivity(
                     android.content.Intent(requireContext(), YushuServerActivity::class.java),
+                )
+            }
+            addPreference(
+                R.string.yushu_perf,
+                R.string.yushu_perf_summary,
+                R.drawable.ic_baseline_sync_24,
+            ) {
+                startActivity(
+                    android.content.Intent(requireContext(), YushuPerfActivity::class.java),
                 )
             }
             addPreference(

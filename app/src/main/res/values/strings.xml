@@ -300,4 +300,8 @@
     <string name="yushu_my_dict_summary">自己加的替换规则，只在这台手机生效，不用投票</string>
     <string name="yushu_update">检查更新</string>
     <string name="yushu_update_summary">从 GitHub 下载新版（当前 %1$s）</string>
+    <string name="yushu_perf">输入诊断</string>
+    <string name="yushu_perf_summary">打字卡顿时看这里：每键各环节耗时</string>
+    <string name="yushu_propose">写提案（原生输入，不卡）</string>
+    <string name="yushu_propose_summary">直接用原生输入框写理由，长文也不卡；提交到复议站</string>
 </resources>

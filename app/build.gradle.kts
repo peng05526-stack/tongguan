@@ -39,6 +39,28 @@ val yushuToken: String =
         if (fromProps.isNullOrEmpty()) System.getenv("YUSHU_TOKEN") ?: "" else fromProps
     }
 
+// 彤管自己的发布版本号：构建时用 -PtongguanTag=v20261211l 传入，
+// 也可以写进 local.properties 的 tongguan.tag。都不给就空（更新检查会退回 versionName）。
+val tongguanTag: String =
+    run {
+        val fromProp = (project.findProperty("tongguanTag") as String?)?.trim()
+        if (!fromProp.isNullOrEmpty()) {
+            fromProp
+        } else {
+            val f = rootProject.file("local.properties")
+            val fromFile =
+                if (f.exists()) {
+                    f.readLines()
+                        .firstOrNull { it.trimStart().startsWith("tongguan.tag") }
+                        ?.substringAfter('=')
+                        ?.trim()
+                } else {
+                    null
+                }
+            fromFile ?: System.getenv("TONGUAN_TAG") ?: ""
+        }
+    }
+
 android {
     namespace = "com.osfans.trime"
     compileSdk = 37
@@ -58,6 +80,10 @@ android {
         // 客户端口令不写进源码：从 local.properties 读（该文件已被 .gitignore 排除）。
         // 没配时留空 —— App 照常编译，只是不连中央站（词表用包里自带那份）。
         buildConfigField("String", "YUSHU_TOKEN", "\"${yushuToken}\"")
+        // 彤管的发布版本号（日期式，如 v20261211l）。
+        // 不能用 versionName 判更新：那是上游同文的 3.3.14，一直不变，
+        // 结果 isNewer("20261211l","3.3.14") 永远为 false（芃羽 2026-12-11 发现）。
+        buildConfigField("String", "TONGUAN_TAG", "\"${tongguanTag}\"")
         buildConfigField("String", "MINIMAX_ASR_KEY", "\"\"")  // 不再内置，由用户在「云端语音模型」页自填
     buildConfigField("String", "BUILD_COMMIT_HASH", "\"${project.buildCommitHash}\"")
         buildConfigField("String", "BUILD_GIT_REPO", "\"${project.buildGitRepo}\"")
